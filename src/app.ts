@@ -10,8 +10,9 @@ import httpStatus from "http-status";
 import config from "./app/config";
 import { notFound } from "./app/middleware/notFound";
 import { AuthRoutes } from "./app/module/auth/auth.route";
-import z from "zod";
+import z, { success } from "zod";
 import { globalErrorHandler } from "./app/middleware/globalErrorHandler";
+import { redisClient } from "./app/lib/redis";
 
 const app: Application = express();
 
@@ -57,6 +58,27 @@ app.post("/zod", async (req: Request, res: Response, next: NextFunction) => {
     next(error);
   }
 });
+
+// Expore redis
+app.get("/test", async (req:Request, res:Response, next:NextFunction)=> {
+  await redisClient.set("forget-password-otp:patient@gmail.com", "123456",{
+    expiration: {
+      type: "EX",
+      // 60 second valid
+      value: 60
+    }
+  })
+  try {
+    res.status(httpStatus.OK).json({
+    success: true,
+    message: "Welcome to PH Healthcare System Backend",
+    data: null
+  });
+  } catch (error) {
+    console.log(error)
+    next(error)
+  }
+})
 
 // Basic route
 app.get("/", async (req: Request, res: Response) => {
