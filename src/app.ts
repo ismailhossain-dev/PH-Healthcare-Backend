@@ -13,7 +13,7 @@ import { AuthRoutes } from "./app/module/auth/auth.route";
 import z, { success } from "zod";
 import { globalErrorHandler } from "./app/middleware/globalErrorHandler";
 import { redisClient } from "./app/lib/redis";
-
+import crypto from "crypto"
 const app: Application = express();
 
 app.use(
@@ -61,18 +61,21 @@ app.post("/zod", async (req: Request, res: Response, next: NextFunction) => {
 
 // Expore redis
 app.get("/test", async (req:Request, res:Response, next:NextFunction)=> {
-  await redisClient.set("forget-password-otp:patient@gmail.com", "123456",{
-    expiration: {
-      type: "EX",
-      // 60 second valid
-      value: 60
-    }
-  })
+  // await redisClient.set("forget-password-otp:patient@gmail.com", "123456",{
+  //   expiration: {
+  //     type: "EX",
+  //     // 60 second valid
+  //     value: 60
+  //   }
+  // })
+
+  //random opt generate and 100000 teke 1000000 vitor opt diye
+  const otp = crypto.randomInt(100000, 1000000)
   try {
     res.status(httpStatus.OK).json({
     success: true,
     message: "Welcome to PH Healthcare System Backend",
-    data: null
+    data: otp
   });
   } catch (error) {
     console.log(error)
