@@ -159,7 +159,7 @@ const forgetPassword = catchAsync(
     sendResponse(res, {
       statusCode: httpStatus.OK,
       success: true,
-      message: "Google login successfully",
+       message: `OTP Sent To Email : ${payload.email}`,
       data: result,
     });
   },
@@ -167,11 +167,11 @@ const forgetPassword = catchAsync(
 const resetPassword = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const payload = req.body;
-    await AuthService.forgetPassword(payload);
+    await AuthService.resetPassword(payload);
     sendResponse(res, {
       statusCode: httpStatus.OK,
       success: true,
-      message: `OTP Sent To Email : ${payload.email}`,
+      message: "Password change successfully..",
       data: null,
     });
   },

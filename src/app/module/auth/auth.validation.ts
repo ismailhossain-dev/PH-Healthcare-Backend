@@ -30,8 +30,26 @@ const loginZodSchema = z.object ({
     .regex(/[^A-Za-z0-9]/, "Password must contain atleast 1 Special Character"),
 })
 
+const ForgetPasswordZodSchema =z.object ({
+  email: z.email(),
+})
+
+const ResetPasswordZodSchema = z.object ({
+  email: z.email(),
+  newPassword:z
+    .string()
+    .min(8, "Password Must Minimum 8 Characters Long..")
+    .regex(/[A-Z]/, "Password must contain atleast 1 Uppercase Letter")
+    .regex(/[a-z]/, "Password must contain atleast 1 Lowercase Letter")
+    .regex(/[0-9]/, "Password must contain atleast 1 Number")
+    .regex(/[^A-Za-z0-9]/, "Password must contain atleast 1 Special Character"),
+
+    otp: z.string().length(6)
+})
+
 export const UserValidation = {
   patientRegistrationZodSchema,
   loginZodSchema,
-  
+  ResetPasswordZodSchema,
+  ForgetPasswordZodSchema
 };

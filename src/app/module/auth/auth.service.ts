@@ -33,7 +33,7 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
     throw new Error("User with this email already exists");
   }
 
-  const hashedPassword = await bcrypt.hash(password, 8);
+  const hashedPassword = await bcrypt.hash(password, Number(config.bcrypt_salt_rounds));
 
   const createdUser = await prisma.user.create({
     data: {
@@ -354,7 +354,7 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
     throw new Error("User is Blocked");
   }
 
-  if(isUserExists.emailVerified) {
+  if(!isUserExists.emailVerified) {
     throw new Error("User Not Verified!")
   }
 
@@ -363,14 +363,14 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
   }
 
 
-  if(isUserExists.authProvider !== "GOOGLE"){
+  if(isUserExists.authProvider === "GOOGLE"){
     throw new Error("User Has Account with Google")
   }
 
-  const opt = crypto.randomInt(100000, 1000000).toString();
-
-  const key = `forget-password-otp:${opt}`
-  await redisClient.set(key, opt, {
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  // used redis
+  const key = `forget-password-otp:${otp}`
+  await redisClient.set(key, otp, {
     expiration: {
       type : "EX",
       value: 5 * 60 // 5 minutes
@@ -381,7 +381,63 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
   
 
 
-const resetPassword = (payload: IResetPassword) => {};
+const resetPassword = async(payload: IResetPassword) => {
+  const { email,newPassword, otp } = payload;
+  const isUserExists = await prisma.user.findUnique({
+    where: {
+      email,
+    },
+  });
+
+  if (!isUserExists) {
+    throw new Error("User Does Not Exist");
+  }
+
+  if (isUserExists.status === "BLOCKED") {
+    throw new Error("User is Blocked");
+  }
+
+  if(!isUserExists.emailVerified) {
+    throw new Error("User Not Verified!")
+  }
+
+  if (isUserExists.isDeleted || isUserExists.status === "DELETED") {
+    throw new Error("User is Deleted");
+  }
+
+
+  if(isUserExists.authProvider === "GOOGLE"){
+    throw new Error("User Has Account with Google")
+  }
+
+  //Get Redis OTP form redis database 
+  const key = `forget-password-otp:${otp}`
+  const redisOtp =await redisClient.get(key);
+
+  if(!redisOtp){
+    throw new Error("Invalid OTP")
+  }
+
+  if (redisOtp !== otp) {
+    throw new Error("OTP Does Not")
+  }
+
+  const hashedNewPassword =await bcrypt.hash(newPassword,Number( config.bcrypt_salt_rounds));
+
+   await prisma.user.update({
+    where: {
+      email: isUserExists.email
+    },
+    data: {
+      password : hashedNewPassword
+    }
+  })
+
+  //after password set then manually delete redis otp
+  await redisClient.del([key])
+};
+
+
 export const AuthService = {
   registerPatient,
   loginUser,
