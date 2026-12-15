@@ -21,7 +21,7 @@ import crypto from "crypto";
 import { googleClient } from "../../lib/googleAuth";
 import { redisClient } from "../../lib/redis";
 import { transporter } from "../../lib/nodeMailer";
-import ejs from "ejs";
+import ejs, { name } from "ejs";
 import path from "path";
 const registerPatient = async (payload: IRegisterPatientPayload) => {
   const { name, password } = payload;
@@ -374,10 +374,12 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
   const otp = crypto.randomInt(100000, 1000000).toString();
   // used redis
   const key = `forget-password-otp:${otp}`;
+
+  const expirationSeconds = 5 * 60;
   await redisClient.set(key, otp, {
     expiration: {
       type: "EX",
-      value: 5 * 60, // 5 minutes
+      value: expirationSeconds, // 5 minutes
     },
   });
   //Ejs tempelete
@@ -385,9 +387,13 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
     process.cwd(),
     "src/app/templates/forgot-password.ejs",
   );
-  const html = await ejs.renderFile(tempeletePath, {
+  const tempeleteData = {
+    name: isUserExists.name,
     OTP: otp,
-  });
+    expretionMinutes: expirationSeconds / 60,
+  };
+  const html = await ejs.renderFile(tempeletePath, tempeleteData);
+
   //  send otp in email
   await transporter.sendMail({
     from: config.email_sender,
@@ -395,7 +401,7 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
     subject: "Forgot Password",
     // text: `Your OTP is ${otp}`
     // html: `<h1>Your OTP is ${otp}</h1>`,
-    html
+    html,
   });
 };
 
@@ -456,13 +462,30 @@ const resetPassword = async (payload: IResetPassword) => {
   //after password set then manually delete redis otp
   await redisClient.del([key]);
 
+  const expirationSeconds = 5 * 60;
+  await redisClient.set(key, otp, {
+    expiration: {
+      type: "EX",
+      value: expirationSeconds, // 5 minutes
+    },
+  });
+  //Ejs tempelete
+  const tempeletePath = path.join(
+    process.cwd(),
+    "src/app/templates/reset-password-success.ejs",
+  );
+  const tempeleteData = {
+    name: isUserExists.name,
+  };
+  const html = await ejs.renderFile(tempeletePath, tempeleteData);
+
   // after password changed send email
   await transporter.sendMail({
     from: config.email_sender,
     to: isUserExists.email,
     subject: "Password Changed",
     // text: `Your OTP is ${otp}`
-    html: `<h1>Your Password is Changed</h1>`,
+    html: html,
   });
 };
 
