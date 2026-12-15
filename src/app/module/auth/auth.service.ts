@@ -20,6 +20,7 @@ import { TokenPayload } from "google-auth-library";
 import crypto from "crypto"
 import { googleClient } from "../../lib/googleAuth";
 import { redisClient } from "../../lib/redis";
+import { transporter } from "../../lib/nodeMailer";
 
 const registerPatient = async (payload: IRegisterPatientPayload) => {
   const { name, password } = payload;
@@ -376,7 +377,15 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
       value: 5 * 60 // 5 minutes
     }
   })
-    
+
+  //  send otp in email 
+    await transporter.sendMail({
+      from: config.email_sender,
+      to: isUserExists.email,
+      subject: "Forgot Password",
+      // text: `Your OTP is ${otp}`
+      html: `<h1>Your OTP is ${otp}</h1>`
+    })
   }
   
 
@@ -435,6 +444,15 @@ const resetPassword = async(payload: IResetPassword) => {
 
   //after password set then manually delete redis otp
   await redisClient.del([key])
+
+  // after password changed send email 
+     await transporter.sendMail({
+      from: config.email_sender,
+      to: isUserExists.email,
+      subject: "Password Changed",
+      // text: `Your OTP is ${otp}`
+      html: `<h1>Your Password is Changed</h1>`
+    })
 };
 
 
