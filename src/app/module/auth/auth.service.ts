@@ -17,11 +17,12 @@ import type {
   IResetPassword,
 } from "./auth.interface";
 import { TokenPayload } from "google-auth-library";
-import crypto from "crypto"
+import crypto from "crypto";
 import { googleClient } from "../../lib/googleAuth";
 import { redisClient } from "../../lib/redis";
 import { transporter } from "../../lib/nodeMailer";
-
+import ejs from "ejs";
+import path from "path";
 const registerPatient = async (payload: IRegisterPatientPayload) => {
   const { name, password } = payload;
   const email = payload.email.trim().toLowerCase();
@@ -34,7 +35,10 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
     throw new Error("User with this email already exists");
   }
 
-  const hashedPassword = await bcrypt.hash(password, Number(config.bcrypt_salt_rounds));
+  const hashedPassword = await bcrypt.hash(
+    password,
+    Number(config.bcrypt_salt_rounds),
+  );
 
   const createdUser = await prisma.user.create({
     data: {
@@ -355,43 +359,48 @@ const forgetPassword = async (payload: IForgetPasswordPayload) => {
     throw new Error("User is Blocked");
   }
 
-  if(!isUserExists.emailVerified) {
-    throw new Error("User Not Verified!")
+  if (!isUserExists.emailVerified) {
+    throw new Error("User Not Verified!");
   }
 
   if (isUserExists.isDeleted || isUserExists.status === "DELETED") {
     throw new Error("User is Deleted");
   }
 
-
-  if(isUserExists.authProvider === "GOOGLE"){
-    throw new Error("User Has Account with Google")
+  if (isUserExists.authProvider === "GOOGLE") {
+    throw new Error("User Has Account with Google");
   }
 
   const otp = crypto.randomInt(100000, 1000000).toString();
   // used redis
-  const key = `forget-password-otp:${otp}`
+  const key = `forget-password-otp:${otp}`;
   await redisClient.set(key, otp, {
     expiration: {
-      type : "EX",
-      value: 5 * 60 // 5 minutes
-    }
-  })
+      type: "EX",
+      value: 5 * 60, // 5 minutes
+    },
+  });
+  //Ejs tempelete
+  const tempeletePath = path.join(
+    process.cwd(),
+    "src/app/templates/forgot-password.ejs",
+  );
+  const html = await ejs.renderFile(tempeletePath, {
+    OTP: otp,
+  });
+  //  send otp in email
+  await transporter.sendMail({
+    from: config.email_sender,
+    to: isUserExists.email,
+    subject: "Forgot Password",
+    // text: `Your OTP is ${otp}`
+    // html: `<h1>Your OTP is ${otp}</h1>`,
+    html
+  });
+};
 
-  //  send otp in email 
-    await transporter.sendMail({
-      from: config.email_sender,
-      to: isUserExists.email,
-      subject: "Forgot Password",
-      // text: `Your OTP is ${otp}`
-      html: `<h1>Your OTP is ${otp}</h1>`
-    })
-  }
-  
-
-
-const resetPassword = async(payload: IResetPassword) => {
-  const { email,newPassword, otp } = payload;
+const resetPassword = async (payload: IResetPassword) => {
+  const { email, newPassword, otp } = payload;
   const isUserExists = await prisma.user.findUnique({
     where: {
       email,
@@ -406,55 +415,56 @@ const resetPassword = async(payload: IResetPassword) => {
     throw new Error("User is Blocked");
   }
 
-  if(!isUserExists.emailVerified) {
-    throw new Error("User Not Verified!")
+  if (!isUserExists.emailVerified) {
+    throw new Error("User Not Verified!");
   }
 
   if (isUserExists.isDeleted || isUserExists.status === "DELETED") {
     throw new Error("User is Deleted");
   }
 
-
-  if(isUserExists.authProvider === "GOOGLE"){
-    throw new Error("User Has Account with Google")
+  if (isUserExists.authProvider === "GOOGLE") {
+    throw new Error("User Has Account with Google");
   }
 
-  //Get Redis OTP form redis database 
-  const key = `forget-password-otp:${otp}`
-  const redisOtp =await redisClient.get(key);
+  //Get Redis OTP form redis database
+  const key = `forget-password-otp:${otp}`;
+  const redisOtp = await redisClient.get(key);
 
-  if(!redisOtp){
-    throw new Error("Invalid OTP")
+  if (!redisOtp) {
+    throw new Error("Invalid OTP");
   }
 
   if (redisOtp !== otp) {
-    throw new Error("OTP Does Not")
+    throw new Error("OTP Does Not");
   }
 
-  const hashedNewPassword =await bcrypt.hash(newPassword,Number( config.bcrypt_salt_rounds));
+  const hashedNewPassword = await bcrypt.hash(
+    newPassword,
+    Number(config.bcrypt_salt_rounds),
+  );
 
-   await prisma.user.update({
+  await prisma.user.update({
     where: {
-      email: isUserExists.email
+      email: isUserExists.email,
     },
     data: {
-      password : hashedNewPassword
-    }
-  })
+      password: hashedNewPassword,
+    },
+  });
 
   //after password set then manually delete redis otp
-  await redisClient.del([key])
+  await redisClient.del([key]);
 
-  // after password changed send email 
-     await transporter.sendMail({
-      from: config.email_sender,
-      to: isUserExists.email,
-      subject: "Password Changed",
-      // text: `Your OTP is ${otp}`
-      html: `<h1>Your Password is Changed</h1>`
-    })
+  // after password changed send email
+  await transporter.sendMail({
+    from: config.email_sender,
+    to: isUserExists.email,
+    subject: "Password Changed",
+    // text: `Your OTP is ${otp}`
+    html: `<h1>Your Password is Changed</h1>`,
+  });
 };
-
 
 export const AuthService = {
   registerPatient,
