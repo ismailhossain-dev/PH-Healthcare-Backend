@@ -24,3 +24,14 @@ export interface IRequestUser {
 export interface IGoogleLoginPayload {
 	idToken: string
 }
+
+
+export interface IForgetPasswordPayload {
+	email: string
+}
+
+export interface IResetPassword {
+	email: string;
+	newPassword: string;
+	opt: string
+}

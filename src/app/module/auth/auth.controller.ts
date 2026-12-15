@@ -167,12 +167,12 @@ const forgetPassword = catchAsync(
 const resetPassword = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const payload = req.body;
-    const result = await AuthService.forgetPassword(payload);
+    await AuthService.forgetPassword(payload);
     sendResponse(res, {
       statusCode: httpStatus.OK,
       success: true,
-      message: "Google login successfully",
-      data: result,
+      message: `OTP Sent To Email : ${payload.email}`,
+      data: null,
     });
   },
 );
