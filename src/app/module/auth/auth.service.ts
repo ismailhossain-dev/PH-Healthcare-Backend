@@ -24,7 +24,7 @@ import { transporter } from "../../lib/nodeMailer";
 import ejs, { name } from "ejs";
 import path from "path";
 const registerPatient = async (payload: IRegisterPatientPayload) => {
-  const { name, password } = payload;
+  const { name, password, patient: patientData } = payload;
   const email = payload.email.trim().toLowerCase();
 
   const isUserExists = await prisma.user.findUnique({
@@ -40,7 +40,63 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
     Number(config.bcrypt_salt_rounds),
   );
 
-  const createdUser = await prisma.user.create({
+  const expirationSeconds = 5 * 60;
+
+  // used redis
+  const otpKey = `patient-registration-otp:${email}`;
+  const otpValue = crypto.randomInt(100000, 1000000).toString();
+  await redisClient.set(otpKey, otpValue, {
+    expiration: {
+      type: "EX",
+      value: expirationSeconds, // 5 minutes
+    },
+  });
+  const patientRegistrationKey = "patient-registration-data:${email}";
+  const redisUserDataPayload = {
+    name,
+    email,
+    password: hashedPassword,
+    patient: patientData,
+  };
+
+  await redisClient.set(
+    patientRegistrationKey,
+    JSON.stringify(redisUserDataPayload),
+    {
+      expiration: {
+        type: "EX",
+        value: expirationSeconds, // 5 minutes
+      },
+    },
+  );
+
+
+  //Ejs tempelete
+  const tempeletePath = path.join(
+    process.cwd(),
+    "src/app/templates/registration-user-otp.ejs",
+  );
+  const tempeleteData = {
+    name,
+    email,
+    OTP: otpValue,
+    expretionMinutes: expirationSeconds / 60,
+  };
+  const html = await ejs.renderFile(tempeletePath, tempeleteData);
+
+  //  send otp in email
+  await transporter.sendMail({
+    from: config.email_sender,
+    to: email,
+    subject: "Email Verification",
+    // text: `Your OTP is ${otp}`
+    // html: `<h1>Your OTP is ${otp}</h1>`,
+    html,
+  });
+
+
+  /**
+   *   const createdUser = await prisma.user.create({
     data: {
       name,
       email,
@@ -82,6 +138,8 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
     accessToken,
     refreshToken,
   };
+   */
+
 };
 
 const loginUser = async (payload: ILoginUserPayload) => {
