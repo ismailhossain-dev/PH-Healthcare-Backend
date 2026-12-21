@@ -6,13 +6,16 @@ import httpStatus from "http-status";
 
 const uploadProfileImage = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    console.log(req.file, "File received:");
-    const result = await UserServices.uploadProfileImage();
+    if (!req.file) {
+      throw new Error("No file uploaded.. ");
+    }
+    const userId = req.user?.userId;
+    await UserServices.uploadProfileImage(req.file?.buffer, userId as string);
     sendResponse(res, {
       statusCode: httpStatus.OK,
       message: "Profile image uploaded successfully",
       success: true,
-      data: result,
+      data: null,
     });
   },
 );
