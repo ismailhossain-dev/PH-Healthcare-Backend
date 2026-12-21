@@ -111,9 +111,6 @@ const verifyPatientEmail = async (payload: IVerifyEamilPayload) => {
   // Get OTP from Redis
   const otpKey = `patient-registration-otp:${email}`;
   const redisOtp = await redisClient.get(otpKey);
-  console.log("Request OTP:", otp);
-  console.log("Redis OTP:", redisOtp);
-  console.log("OTP Match:", redisOtp === otp);
   if (!redisOtp || redisOtp !== otp) {
     throw new Error("Invalid OTP");
   }
@@ -157,6 +154,26 @@ const verifyPatientEmail = async (payload: IVerifyEamilPayload) => {
 
   // Delete Redis data after successful registration
   await redisClient.del([otpKey, patientRegistrationKey]);
+
+  //Ejs tempelete
+  const tempeletePath = path.join(
+    process.cwd(),
+    "src/app/templates/patient-welcome-email.ejs",
+  );
+  const tempeleteData = {
+    name: createdUser.name,
+  };
+  const html = await ejs.renderFile(tempeletePath, tempeleteData);
+
+  //  send otp in email
+  await transporter.sendMail({
+    from: config.email_sender,
+    to: email,
+    subject: "Welcome to PH HealtCare System",
+    html,
+  });
+
+  //----------
 
   const { patient, ...user } = createdUser;
 
@@ -405,6 +422,24 @@ const googleLogin = async (payload: IGoogleLoginPayload) => {
             },
           },
         },
+      });
+
+      //Ejs tempelete
+      const tempeletePath = path.join(
+        process.cwd(),
+        "src/app/templates/patient-welcome-email.ejs",
+      );
+      const tempeleteData = {
+        name: user.name,
+      };
+      const html = await ejs.renderFile(tempeletePath, tempeleteData);
+
+      //  send otp in email
+      await transporter.sendMail({
+        from: config.email_sender,
+        to: user.email,
+        subject: "Welcome to PH HealtCare System",
+        html,
       });
     }
   }
