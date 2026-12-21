@@ -14,6 +14,8 @@ import z, { success } from "zod";
 import { globalErrorHandler } from "./app/middleware/globalErrorHandler";
 import { redisClient } from "./app/lib/redis";
 import crypto from "crypto"
+import { userRoutes } from "./app/module/user/user.route";
+
 const app: Application = express();
 
 app.use(
@@ -33,6 +35,7 @@ app.use(cookieParser());
 app.use(globalErrorHandler);
 
 app.use("/api/v1/auth", AuthRoutes);
+app.use("/api/v1/user", userRoutes);
 
 //Explore Zod
 app.post("/zod", async (req: Request, res: Response, next: NextFunction) => {
