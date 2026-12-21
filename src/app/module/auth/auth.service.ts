@@ -15,6 +15,7 @@ import type {
   IRegisterPatientPayload,
   IRequestUser,
   IResetPassword,
+  IVerifyEamilPayload,
 } from "./auth.interface";
 import { TokenPayload } from "google-auth-library";
 import crypto from "crypto";
@@ -51,7 +52,7 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
       value: expirationSeconds, // 5 minutes
     },
   });
-  const patientRegistrationKey = "patient-registration-data:${email}";
+  const patientRegistrationKey = `patient-registration-data:${email}`;
   const redisUserDataPayload = {
     name,
     email,
@@ -69,7 +70,6 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
       },
     },
   );
-
 
   //Ejs tempelete
   const tempeletePath = path.join(
@@ -89,30 +89,77 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
     from: config.email_sender,
     to: email,
     subject: "Email Verification",
-    // text: `Your OTP is ${otp}`
-    // html: `<h1>Your OTP is ${otp}</h1>`,
     html,
   });
 
+  // saved data in verifyPatientEmail func
+};
 
-  /**
-   *   const createdUser = await prisma.user.create({
+const verifyPatientEmail = async (payload: IVerifyEamilPayload) => {
+  const otp = payload.otp;
+  const email = payload.email.trim().toLowerCase();
+
+  // Check existing user
+  const isUserExists = await prisma.user.findUnique({
+    where: { email },
+  });
+
+  if (isUserExists) {
+    throw new Error("User Already Exists");
+  }
+
+  // Get OTP from Redis
+  const otpKey = `patient-registration-otp:${email}`;
+  const redisOtp = await redisClient.get(otpKey);
+  console.log("Request OTP:", otp);
+  console.log("Redis OTP:", redisOtp);
+  console.log("OTP Match:", redisOtp === otp);
+  if (!redisOtp || redisOtp !== otp) {
+    throw new Error("Invalid OTP");
+  }
+
+  // Get patient registration data
+  const patientRegistrationKey = `patient-registration-data:${email}`;
+
+  const redisPatientData = await redisClient.get(patientRegistrationKey);
+
+  if (!redisPatientData) {
+    throw new Error("Patient Registration Data Not Found");
+  }
+
+  const patientPayload: IRegisterPatientPayload = JSON.parse(redisPatientData);
+
+  // Verify OTP belongs to this email
+  if (patientPayload.email.trim().toLowerCase() !== email) {
+    throw new Error("Email Does Not Match");
+  }
+
+  // Create verified patient
+  const createdUser = await prisma.user.create({
     data: {
-      name,
-      email,
-      password: hashedPassword,
+      name: patientPayload.name,
+      email: email,
+      password: patientPayload.password,
       role: Role.PATIENT,
       status: UserStatus.ACTIVE,
-      emailVerified: false,
+      emailVerified: true,
       patient: {
-        create: { name, email },
+        create: {
+          name: patientPayload.name,
+          email: email,
+          contactNumber: patientPayload.patient?.contactNumber || "",
+        },
       },
     },
     omit: { password: true },
     include: { patient: true },
   });
 
+  // Delete Redis data after successful registration
+  await redisClient.del([otpKey, patientRegistrationKey]);
+
   const { patient, ...user } = createdUser;
+
   const jwtPayload = {
     userId: user.id,
     name: user.name,
@@ -138,8 +185,6 @@ const registerPatient = async (payload: IRegisterPatientPayload) => {
     accessToken,
     refreshToken,
   };
-   */
-
 };
 
 const loginUser = async (payload: ILoginUserPayload) => {
@@ -555,4 +600,5 @@ export const AuthService = {
   googleLogin,
   forgetPassword,
   resetPassword,
+  verifyPatientEmail,
 };

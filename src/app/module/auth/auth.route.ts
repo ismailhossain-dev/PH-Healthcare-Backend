@@ -13,6 +13,11 @@ router.post(
   validationRequest(UserValidation.patientRegistrationZodSchema),
   AuthController.registerPatient,
 );
+router.post(
+  "/email-verify",
+  validationRequest(UserValidation.patientEmailVerifyZodSchema),
+  AuthController.verifyPatientEmail,
+);
 
 router.post(
   "/login",
