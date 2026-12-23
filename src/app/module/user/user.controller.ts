@@ -10,12 +10,15 @@ const uploadProfileImage = catchAsync(
       throw new Error("No file uploaded.. ");
     }
     const userId = req.user?.userId;
-    await UserServices.uploadProfileImage(req.file?.buffer, userId as string);
+    const result = await UserServices.uploadProfileImage(
+      req.file?.buffer,
+      userId as string,
+    );
     sendResponse(res, {
       statusCode: httpStatus.OK,
       message: "Profile image uploaded successfully",
       success: true,
-      data: null,
+      data: result,
     });
   },
 );
