@@ -15,6 +15,7 @@ import { globalErrorHandler } from "./app/middleware/globalErrorHandler";
 import { redisClient } from "./app/lib/redis";
 import crypto from "crypto"
 import { userRoutes } from "./app/module/user/user.route";
+import { getBkashIdToken } from "./app/lib/bkash";
 
 const app: Application = express();
 
@@ -64,21 +65,13 @@ app.post("/zod", async (req: Request, res: Response, next: NextFunction) => {
 
 // Expore redis
 app.get("/test", async (req:Request, res:Response, next:NextFunction)=> {
-  // await redisClient.set("forget-password-otp:patient@gmail.com", "123456",{
-  //   expiration: {
-  //     type: "EX",
-  //     // 60 second valid
-  //     value: 60
-  //   }
-  // })
-
-  //random opt generate and 100000 teke 1000000 vitor opt diye
-  const otp = crypto.randomInt(100000, 1000000)
+  const grandIdTokenResult = await getBkashIdToken()
+  console.log(grandIdTokenResult);
   try {
     res.status(httpStatus.OK).json({
     success: true,
     message: "Welcome to PH Healthcare System Backend",
-    data: otp
+    data: null,
   });
   } catch (error) {
     console.log(error)
