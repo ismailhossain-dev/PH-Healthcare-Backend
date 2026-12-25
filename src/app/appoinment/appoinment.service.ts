@@ -71,7 +71,33 @@ const bookAppointmentCallback = async (query: Record<string, any>) => {
   );
 
   const excutedPaymentResult = await excutedPayment.json();
-  return excutedPaymentResult;
+
+  if(status === "success"){
+    return {
+        excutedPaymentResult,
+        redirectUrl: `${config.frontend_url}/dashboard/my-appointments?status=success`,
+    }
+  }
+
+  if(status === "failure"){
+    return {
+        excutedPaymentResult,
+        redirectUrl: `${config.frontend_url}/dashboard/my-appointments?status=failure`,
+    }
+  }
+
+  if(status === "cancel"){
+    return {
+        excutedPaymentResult,
+        redirectUrl: `${config.frontend_url}/dashboard/my-appointments?status=cancel`,
+    }
+  }
+
+
+  return {
+    excutedPaymentResult,
+    redirectUrl: `${config.frontend_url}/dashboard/my-appointments`,
+  };
 };
 
 export const AppointmentService = {
