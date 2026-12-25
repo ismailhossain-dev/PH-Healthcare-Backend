@@ -16,6 +16,7 @@ import { redisClient } from "./app/lib/redis";
 import crypto from "crypto"
 import { userRoutes } from "./app/module/user/user.route";
 import { getBkashIdToken } from "./app/lib/bkash";
+import { appointmentRoutes } from "./app/appoinment/appoinment.route";
 
 const app: Application = express();
 
@@ -37,6 +38,8 @@ app.use(globalErrorHandler);
 
 app.use("/api/v1/auth", AuthRoutes);
 app.use("/api/v1/user", userRoutes);
+// Payment Routes
+app.use("/api/v1/appointment", appointmentRoutes);
 
 //Explore Zod
 app.post("/zod", async (req: Request, res: Response, next: NextFunction) => {
