@@ -18,7 +18,8 @@ const bookAppointment = async () => {
         "X-App-Key": config.bkash_app_key,
       },
       body: JSON.stringify({
-        payerReference: "01712345678", //user email or phone number
+        //take number from google and password: 12121, otp:123456 
+        payerReference: "01770618575", //user email or phone number
         callbackURL: `${config.bkash_callback_url}/appointment/payment-callback`,//if bkash payment successfull or failed then hit this url
         amount: "1200",
         currency: "BDT",
@@ -34,6 +35,13 @@ const bookAppointment = async () => {
   return bkashCreatePaymentResult;
 };
 
+const bookAppointmentCallback = async () => {
+    return {
+        success:true,
+        message:"Bkash payment callback url hit successfully"
+    }
+}
 export const AppointmentService = {
   bookAppointment,
+  bookAppointmentCallback
 };

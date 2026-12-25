@@ -13,7 +13,19 @@ const bookAppointment =catchAsync(async(req:Request, res:Response, next:NextFunc
     })
 })
 
+const bookAppointmentCallback =catchAsync(async(req:Request, res:Response, next:NextFunction)=> {
+    console.log(req.query, "req.query")
+    const result = await AppointmentService.bookAppointmentCallback();
+    sendResponse(res, {
+        statusCode: httpStatus.OK,
+        success: true,  
+        message: "Appointment callback handled successfully",
+        data: result,
+    })
+})
+
 
 export const AppointmentController = {
     bookAppointment,
+    bookAppointmentCallback
 }

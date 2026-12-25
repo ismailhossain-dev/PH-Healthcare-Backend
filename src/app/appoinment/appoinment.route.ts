@@ -6,5 +6,5 @@ router.post("/book-appointment", AppointmentController.bookAppointment);
 
 //Book appoinment callback url 
 
-router.get("/appointment/payment-callback", ()=>{})
+router.get("/appointment/payment-callback", AppointmentController.bookAppointmentCallback);
 export const appointmentRoutes = router;
