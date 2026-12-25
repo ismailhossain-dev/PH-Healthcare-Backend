@@ -9,7 +9,7 @@ const bookAppointment =catchAsync(async(req:Request, res:Response, next:NextFunc
         statusCode: httpStatus.OK,
         success: true,  
         message: "Appointment booked successfully",
-        data: null,
+        data: result,
     })
 })
 
