@@ -15,7 +15,7 @@ const bookAppointment =catchAsync(async(req:Request, res:Response, next:NextFunc
 
 const bookAppointmentCallback =catchAsync(async(req:Request, res:Response, next:NextFunction)=> {
     console.log(req.query, "req.query")
-    const result = await AppointmentService.bookAppointmentCallback();
+    const result = await AppointmentService.bookAppointmentCallback(req.query);
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,  

@@ -4,7 +4,10 @@ import { AppointmentController } from "./appoinment.controller";
 const router = Router();
 router.post("/book-appointment", AppointmentController.bookAppointment);
 
-//Book appoinment callback url 
+//Book appoinment callback url  and connect with bkash payment gateway in apppointment.service.ts file
 
-router.get("/appointment/payment-callback", AppointmentController.bookAppointmentCallback);
+router.get(
+  "/book-appointment/payment/callback",
+  AppointmentController.bookAppointmentCallback,
+);
 export const appointmentRoutes = router;
