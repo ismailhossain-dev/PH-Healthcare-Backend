@@ -16,7 +16,7 @@ import { redisClient } from "./app/lib/redis";
 import crypto from "crypto"
 import { userRoutes } from "./app/module/user/user.route";
 import { getBkashIdToken } from "./app/lib/bkash";
-import { appointmentRoutes } from "./app/appoinment/appoinment.route";
+import { appointmentRoutes } from "./app/module/appoinment/appoinment.route";
 
 const app: Application = express();
 

@@ -23,7 +23,8 @@ model Payment {
 
     // keep bkash refund response Bkash docs >  Refund Transaction > Refund
     refundTrxId String?
-    refundAmount Decimal @db.Decimal(10,2)
+    refundAmount Decimal? @db.Decimal(10,2)
+    refundReason String?
     refundedAt String? //refund time
 
 

@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { AppointmentController } from "./appoinment.controller";
+import { auth } from "../../middleware/checkAuth";
+import { Role } from "../../../generated/prisma/enums";
 
 const router = Router();
-router.post("/book-appointment", AppointmentController.bookAppointment);
+router.post("/book-appointment",auth(Role.PATIENT), AppointmentController.bookAppointment);
 
 //Book appoinment callback url  and connect with bkash payment gateway in apppointment.service.ts file
 
