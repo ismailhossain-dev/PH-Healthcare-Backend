@@ -1,4 +1,4 @@
-import { AppointmentStatus } from "../../../generated/prisma/enums";
+import { AppointmentStatus, PaymentStatus } from "../../../generated/prisma/enums";
 import config from "../../config";
 import { getBkashIdToken } from "../../lib/bkash";
 import { prisma } from "../../lib/prisma";
@@ -62,8 +62,11 @@ const bookAppointment = async (payload: any, user: RequestUser) => {
   return transactionResult;
 };
 
+
+//if book appointment then automatically call the function ...
 const bookAppointmentCallback = async (query: Record<string, any>) => {
-  const payloadId = query.paymentID;
+  const transactionResult = await prisma.$transaction(async(tx)=>{
+    const payloadId = query.paymentID;
   if (!payloadId) {
     throw new Error("Payment Id Missing!.");
   }
@@ -100,30 +103,68 @@ const bookAppointmentCallback = async (query: Record<string, any>) => {
   const excutedPaymentResult = await excutedPayment.json();
 
   if (status === "success") {
+    await tx.appointment.update({
+      where: {
+       id: excutedPaymentResult.merchantInvoiceNumber
+      },
+      data: {
+        status: AppointmentStatus.CONFIRMED
+      }
+    })
+
+    await tx.payment.update({
+      where: {
+        appointmentId: excutedPaymentResult.merchantInvoiceNumber
+      },
+      data: {
+        status: PaymentStatus.PAID,
+        bkashTrxId: excutedPaymentResult.trxID,
+        paidAt: excutedPaymentResult.paymentExecuteTime,
+        gateWayResponse: excutedPaymentResult
+      }
+    })
     return {
       excutedPaymentResult,
       redirectUrl: `${config.frontend_url}/dashboard/my-appointments?status=success`,
     };
-  }
-
-  if (status === "failure") {
+  }else if (status === "failure") {
+     await tx.payment.update({
+      where: {
+        appointmentId: excutedPaymentResult.merchantInvoiceNumber
+      },
+      data: {
+        status: PaymentStatus.FAILED,
+        gateWayResponse: excutedPaymentResult
+      }
+    })
     return {
-      excutedPaymentResult,
       redirectUrl: `${config.frontend_url}/dashboard/my-appointments?status=failure`,
     };
-  }
-
-  if (status === "cancel") {
+  }else if (status === "cancel") {
+    await tx.payment.update({
+      where: {
+        appointmentId: excutedPaymentResult.merchantInvoiceNumber
+      },
+      data: {
+        status: PaymentStatus.CANCELED,
+        gateWayResponse: excutedPaymentResult
+      }
+    })
     return {
       excutedPaymentResult,
       redirectUrl: `${config.frontend_url}/dashboard/my-appointments?status=cancel`,
     };
-  }
-
+  }else{
   return {
     excutedPaymentResult,
-    redirectUrl: `${config.frontend_url}/dashboard/my-appointments`,
+    redirectUrl: `${config.frontend_url}/dashboard/my-appointments?error="payment-failed"`,
   };
+  }
+
+
+  })
+
+  return transactionResult;
 };
 
 export const AppointmentService = {
