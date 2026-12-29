@@ -164,6 +164,7 @@ const bookAppointmentCallback = async (query: Record<string, any>) => {
 
   })
 
+
   return transactionResult;
 };
 
