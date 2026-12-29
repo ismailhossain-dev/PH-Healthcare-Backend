@@ -27,6 +27,7 @@ const payAppointment =catchAsync(async(req:Request, res:Response, next:NextFunct
     })
 })
 
+// If appontemnt successfully book then automatically call the function 
 const bookAppointmentCallback =catchAsync(async(req:Request, res:Response, next:NextFunction)=> {
     console.log(req.query, "req.query")
     const { redirectUrl } = await AppointmentService.bookAppointmentCallback(req.query);
@@ -40,9 +41,22 @@ const bookAppointmentCallback =catchAsync(async(req:Request, res:Response, next:
     // })
 })
 
+const cancelAppointment =catchAsync(async(req:Request, res:Response, next:NextFunction)=> {
+    const payload = req.body;
+    const user = req.user!; 
+    const result = await AppointmentService.cancelAppointment(payload);
+    sendResponse(res, {
+        statusCode: httpStatus.OK,
+        success: true,  
+        message: "Appointment Cancelled And Refunded  Successfully",
+        data: result,
+    })
+})
+
 
 export const AppointmentController = {
     bookAppointment,
     bookAppointmentCallback,
-    payAppointment
+    payAppointment,
+    cancelAppointment
 }

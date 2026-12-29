@@ -293,7 +293,7 @@ const cancelAppointment = async (payload: any) => {
         refundAmount: existingAppointment?.payment?.amount,
         trxId: existingAppointment?.payment?.bkashTrxId,
         reason: "Patient Cancelled The Appointment.",
-        // sku: "PROD9024",
+        sku: "Appointment Cancellation",
       }),
     },
   );
@@ -310,7 +310,9 @@ const cancelAppointment = async (payload: any) => {
       refundTrxId: bkashRefundPaymentResult.refundTrxId,
       refundedAt: bkashRefundPaymentResult.completedTime,
       refundAmount:bkashRefundPaymentResult.refundAmount,
-      refundReason: bkashRefundPaymentResult.reason
+      refundReason: bkashRefundPaymentResult.reason,
+      status:PaymentStatus.REFUNDED,
+      gateWayResponse: bkashRefundPaymentResult
     }
   })
 
@@ -327,5 +329,6 @@ export const AppointmentService = {
   bookAppointment,
   bookAppointmentCallback,
   payAppointment,
-  cancelAppointment
+  cancelAppointment,
+
 };
