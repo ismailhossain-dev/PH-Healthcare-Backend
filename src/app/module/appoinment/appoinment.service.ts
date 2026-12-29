@@ -82,12 +82,6 @@ const payAppointment = async (payload: any, user: RequestUser) => {
     throw new Error("Appointment is Not Pending.");
   }
 
-  // if(existingAppointment.status === "CANCELLED" || existingAppointment.status ==="ONGOING" || existingAppointment.status ==="COMPLETED" ){
-  //   const appointmentStatus =  existingAppointment.status
-  //   throw new Error (`Appontment is already ${appointmentStatus.toUpperCase}`)
-
-  // }
-
   const bkashIdToken = await getBkashIdToken();
   if (!bkashIdToken) {
     throw new Error("No Bkash Access Token Found.");
@@ -123,7 +117,7 @@ const payAppointment = async (payload: any, user: RequestUser) => {
   // Payment Update ..
   await prisma.payment.update({
     where: {
-      appointmentId: existingAppointment.id
+      appointmentId: existingAppointment.id,
     },
 
     data: {
@@ -133,7 +127,9 @@ const payAppointment = async (payload: any, user: RequestUser) => {
     },
   });
 
-  return bkashCreatePaymentResult;
+  return {
+    paymentUrl: bkashCreatePaymentResult.bkashURL,
+  };
 };
 
 //if book appointment then automatically call the function ...
@@ -238,8 +234,98 @@ const bookAppointmentCallback = async (query: Record<string, any>) => {
   return transactionResult;
 };
 
+//if user canceled appointment then refund money
+const cancelAppointment = async (payload: any) => {
+  const transactionResult = await prisma.$transaction(async(tx)=> {
+    const appointmentId = payload.appointmentId;
+  const existingAppointment = await tx.appointment.findUnique({
+    where: {
+      id: appointmentId,
+    },
+    include: {
+      payment: true
+    }
+  });
+
+  if (!existingAppointment) {
+    throw new Error("Appointment Does Not Exists");
+  }
+
+  if (
+    existingAppointment.status === "ONGOING" ||
+    existingAppointment.status === "COMPLETED"
+  ) {
+    throw new Error("Appointment Ongoing or Completed");
+  }
+
+  if (existingAppointment.status === "CANCELLED") {
+    throw new Error("Appointment Already Cancelled");
+  }
+
+  const updateAppointment = await tx.appointment.update({
+    where: {
+      id: existingAppointment.id,
+    },
+    data: {
+      status: "CANCELLED",
+    },
+  });
+
+  //bkashIdToken from redis
+  const bkashIdToken = await getBkashIdToken();
+  if (!bkashIdToken) {
+    throw new Error("No Bkash Access Token Found.");
+  }
+
+  ///tokenized-checkout/refund/payment/transaction from Refund Transaction > Refund
+  const bkashRefundPaymentResponse = await fetch(
+    `${config.bkash_base_url}/tokenized-checkout/refund/payment/transaction`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: bkashIdToken,
+        "X-App-Key": config.bkash_app_key,
+      },
+      body: JSON.stringify({
+        paymentId: existingAppointment?.payment?.bkashPaymentId,
+        refundAmount: existingAppointment?.payment?.amount,
+        trxId: existingAppointment?.payment?.bkashTrxId,
+        reason: "Patient Cancelled The Appointment.",
+        // sku: "PROD9024",
+      }),
+    },
+  );
+
+  const bkashRefundPaymentResult = await bkashRefundPaymentResponse.json();
+
+  // Updated payment id database 
+  const updatedPayment = await tx.payment.update({
+    where: {
+      appointmentId: existingAppointment.id
+    },
+    data: {
+      //Bkash docs> Refund Transaction> Refund Status 
+      refundTrxId: bkashRefundPaymentResult.refundTrxId,
+      refundedAt: bkashRefundPaymentResult.completedTime,
+      refundAmount:bkashRefundPaymentResult.refundAmount,
+      refundReason: bkashRefundPaymentResult.reason
+    }
+  })
+
+  return {
+    appointment:updateAppointment,
+    payment: updatedPayment
+  }
+  })
+
+  return transactionResult;
+};
+
 export const AppointmentService = {
   bookAppointment,
   bookAppointmentCallback,
   payAppointment,
+  cancelAppointment
 };

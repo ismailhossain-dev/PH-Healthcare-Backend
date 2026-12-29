@@ -10,7 +10,19 @@ const bookAppointment =catchAsync(async(req:Request, res:Response, next:NextFunc
     sendResponse(res, {
         statusCode: httpStatus.OK,
         success: true,  
-        message: "Appointment booked successfully",
+        message: "Appointment Payment Initiated Successfully",
+        data: result,
+    })
+})
+//If payment failed then same failed payment again will can payment
+const payAppointment =catchAsync(async(req:Request, res:Response, next:NextFunction)=> {
+    const payload = req.body;
+    const user = req.user!; 
+    const result = await AppointmentService.payAppointment(payload, user);
+    sendResponse(res, {
+        statusCode: httpStatus.OK,
+        success: true,  
+        message: "Appointment Payment Initiated Successfully",
         data: result,
     })
 })
@@ -31,5 +43,6 @@ const bookAppointmentCallback =catchAsync(async(req:Request, res:Response, next:
 
 export const AppointmentController = {
     bookAppointment,
-    bookAppointmentCallback
+    bookAppointmentCallback,
+    payAppointment
 }
